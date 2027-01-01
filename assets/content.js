@@ -1,5 +1,7 @@
 // يعرض الامتحانات والدروس المضافة من لوحة المدرس
-fetch('data.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : []).then(items => {
+fetch('https://firestore.googleapis.com/v1/projects/yassein-fccc7/databases/(default)/documents/content?pageSize=300', { cache: 'no-store' })
+.then(r => r.ok ? r.json() : {}).then(data => {
+  const items = (data.documents || []).reverse().map(d => Object.fromEntries(Object.entries(d.fields).map(([k, v]) => [k, v.stringValue || ''])));
   const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
   const put = (section, list, label) => {
     if (!list.length) return;
