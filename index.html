@@ -30,17 +30,16 @@
 <script src="assets/script.js"></script><script src="assets/content.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script>
 (()=>{
 const login=document.querySelector('nav .r a[href="login.html"]'), start=document.querySelector('.cta a[href="login.html"]');
-const box=document.createElement('details');
-box.style.cssText='position:relative;font-family:Cairo,sans-serif';
-box.innerHTML='<summary class="btn" style="cursor:pointer;list-style:none;max-width:140px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis"></summary><div style="position:absolute;right:0;top:110%;z-index:20;background:#fff;color:#222;padding:12px;border-radius:12px;box-shadow:0 8px 24px #0003;text-align:center;white-space:nowrap"><div dir="rtl">✅ أنت مسجل</div><button type="button" style="margin-top:8px;cursor:pointer">تسجيل الخروج</button></div>';
+const box=document.createElement('a');
+box.className='btn'; box.href='profile.html';
+box.style.cssText='font-family:Cairo,sans-serif;max-width:140px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis';
 firebase.initializeApp({apiKey:"AIzaSyC0oGhNmQnEYkd6GI7UdE6MHkVaM3OmLq4",authDomain:"yassein-fccc7.firebaseapp.com",projectId:"yassein-fccc7",appId:"1:502318045628:web:17a3bd118e2840a72eb3b9"});
 const auth=firebase.auth();
-box.querySelector('button').onclick=()=>auth.signOut();
 auth.onAuthStateChanged(async u=>{
   if(!u){ if(box.isConnected) box.replaceWith(login); if(start) start.href='login.html'; return; }
   let name=u.displayName;
   try{ const d=await firebase.firestore().collection('users').doc(u.uid).get(); if(d.exists) name=d.data().name; }catch(e){}
-  box.querySelector('summary').textContent='👤 '+(name||'حسابي');
+  box.textContent='👤 '+(name||'حسابي');
   if(login.isConnected) login.replaceWith(box);
   if(start) start.href='#years';
 });
