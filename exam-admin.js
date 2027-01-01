@@ -81,9 +81,60 @@
     }));
   });
 
+  const lYear = mk('select', {}, ...[...year.options].map(o => new Option(o.value, o.value)));
+  const lTitle = mk('input', { placeholder: 'اسم الحصة أو الكورس', required: true });
+  const lUrl = mk('input', { type: 'url', dir: 'ltr', placeholder: 'https:// رابط الفيديو أو أي رابط' });
+  const lVid = mk('input', { type: 'file', accept: 'video/*' });
+  const upload = file => new Promise((ok, fail) => {
+    const data = new FormData(), x = new XMLHttpRequest();
+    data.append('upload_preset', 'yassein_video');
+    data.append('file', file);
+    x.open('POST', 'https://api.cloudinary.com/v1_1/eoaov2oa/video/upload');
+    x.upload.onprogress = e => { if (e.lengthComputable) $('msg').textContent = 'جاري رفع الفيديو ' + Math.round(e.loaded / e.total * 100) + '%'; };
+    x.onload = () => {
+      let r = {};
+      try { r = JSON.parse(x.responseText); } catch (e) {}
+      if (x.status === 200 && r.secure_url) ok(r.secure_url.replace(/\.\w+$/, '.mp4'));
+      else fail(new Error(r.error?.message || 'فشل رفع الفيديو'));
+    };
+    x.onerror = () => fail(new Error('النت قطع أثناء الرفع'));
+    x.send(data);
+  });
+  const lImg = mk('input', { type: 'file', accept: 'image/*' });
+  const lesson = mk('form', {}, lYear, lTitle, mk('label', {}, 'صورة الحصة', lImg), mk('label', {}, 'ارفع فيديو من الموبايل (أقصى 100 ميجا)', lVid), mk('small', {}, 'أو حط رابط بدل الرفع:'), lUrl, mk('button', { textContent: 'نشر الحصة' }));
+  lesson.onsubmit = e => {
+    e.preventDefault();
+    run(async () => {
+      let video = lUrl.value.trim();
+      const file = lVid.files[0];
+      if (file && file.size > 100 * 1024 * 1024) throw new Error('الفيديو أكبر من 100 ميجا');
+      if (!file && !video.startsWith('https://')) throw new Error('اختار فيديو أو حط رابط يبدأ بـ https://');
+      let image = '';
+      if (lImg.files[0]) {
+        const b = await createImageBitmap(lImg.files[0]), s = Math.min(1, 600 / b.width), c = mk('canvas');
+        c.width = b.width * s; c.height = b.height * s;
+        c.getContext('2d').drawImage(b, 0, 0, c.width, c.height);
+        image = c.toDataURL('image/jpeg', .7);
+      }
+      if (file) {
+        const button = lesson.querySelector('button');
+        button.disabled = true;
+        try { video = await upload(file); } finally { button.disabled = false; }
+        lUrl.value = video; lVid.value = '';
+      }
+      const id = String(Date.now());
+      await db.collection('content').doc(id).set({
+        type: 'lesson', year: lYear.value, title: lTitle.value.trim(), image, video,
+        url: new URL('lesson.html?id=' + id, location.href.split('#')[0]).href
+      });
+      lesson.reset(); await list();
+    }, 'تم نشر الحصة');
+  };
+
   const rulesBox = mk('textarea', { id: 'newRules', rows: 12, dir: 'ltr', readOnly: true });
   const students = [...$('panel').children].find(e => e.textContent === 'الطلاب المسجلين');
   students.before(
+    mk('h3', {}, 'إضافة حصة'), lesson,
     mk('h3', {}, 'عمل امتحان'), form,
     mk('h3', {}, 'نتائج الامتحانات'), pick, out,
     mk('h3', {}, 'قواعد Firebase الجديدة'), rulesBox);

@@ -18,7 +18,11 @@ main{padding:24px 6vw 60px;text-align:center}
 .empty span{display:block;font-size:54px;margin-bottom:8px}
 .ready{margin-bottom:20px;font-size:22px;font-weight:700;color:#1a8f4c}.dark .ready{color:#6ee7a0}
 </style>
-<style>main{visibility:hidden}</style></head>
+<style>main{visibility:hidden}
+.cover{width:100%;border-radius:14px;display:block}
+@property --a{syntax:'<angle>';inherits:false;initial-value:0deg}
+a.btn.glow{display:inline-block;border:3px solid transparent;color:#fff;background:linear-gradient(#57309a,#57309a) padding-box,conic-gradient(from var(--a),#57309a 55%,#1e6bff,#7ef0ff,#57309a) border-box;box-shadow:0 0 14px #1e6bff77;animation:glow 2.5s linear infinite}
+@keyframes glow{to{--a:360deg}}</style></head>
 <body>
 <header><a class="logo" href="index.html"><b>MR</b>YASSEIN ZAHER</a><a class="btn" href="index.html">الرئيسية</a></header>
 <main>
@@ -56,8 +60,10 @@ fetch('https://firestore.googleapis.com/v1/projects/yassein-fccc7/databases/(def
     : message('📚', 'لا توجد كورسات متاحة الآن');
   const grid = el('div', '', 'grid');
   items.forEach(x => {
-    const card = el('article', '', 'card exam'), a = el('a', type === 'exam' ? 'ابدأ الامتحان' : 'فتح', 'btn');
-    a.href = x.url; a.target = '_blank'; a.rel = 'noopener';
+    const card = el('article', '', 'card exam'), a = el('a', type === 'exam' ? 'ابدأ الامتحان' : 'دخول الحصة', type === 'exam' ? 'btn' : 'btn glow');
+    a.href = x.url;
+    if (!x.video) { a.target = '_blank'; a.rel = 'noopener'; }
+    if (x.image) { const img = el('img', '', 'cover'); img.src = x.image; img.alt = ''; card.append(img); }
     card.append(el('h3', x.title), a);
     grid.append(card);
   });

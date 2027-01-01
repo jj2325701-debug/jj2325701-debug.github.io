@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>الحصة</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{font-family:Cairo,sans-serif;background:#f3f3f7;color:#14111c;max-width:600px;margin:auto;padding:16px}
+h2{color:#57309a}.q{background:#fff;border-radius:18px;padding:14px;margin:12px 0}
+label{display:block;padding:10px 0}
+button{width:100%;font:700 18px Cairo,sans-serif;padding:12px;border:0;border-radius:99px;background:#57309a;color:#fff}
+#time{position:sticky;top:0;background:#14111c;color:#fff;text-align:center;border-radius:99px;padding:8px}
+iframe,video{width:100%;aspect-ratio:16/9;border:0;border-radius:18px;background:#000}
+a.open{display:block;text-align:center;margin:16px 0;font-weight:700;color:#57309a}
+</style>
+</head>
+<body>
+<a href="index.html">الرئيسية</a>
+<h2 id="title">جاري التحميل...</h2>
+<div id="box"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+firebase.initializeApp({apiKey:"AIzaSyC0oGhNmQnEYkd6GI7UdE6MHkVaM3OmLq4",authDomain:"yassein-fccc7.firebaseapp.com",projectId:"yassein-fccc7",appId:"1:502318045628:web:17a3bd118e2840a72eb3b9"});
+const db = firebase.firestore(), $ = i => document.getElementById(i);
+const id = new URLSearchParams(location.search).get('id');
+const make = (tag, props) => Object.assign(document.createElement(tag), props);
+function show(x) {
+  $('title').textContent = x.title;
+  if (!String(x.video).startsWith('https://')) return;
+  const u = new URL(x.video), host = u.hostname.replace(/^(www|m)\./, '');
+  let frame = '';
+  const yt = host === 'youtu.be' ? u.pathname.slice(1) : host === 'youtube.com' ? u.searchParams.get('v') || (u.pathname.match(/^\/(shorts|live|embed)\/([\w-]+)/) || [])[2] : '';
+  const drive = host === 'drive.google.com' && u.pathname.match(/\/file\/d\/([\w-]+)/);
+  if (yt) frame = 'https://www.youtube.com/embed/' + encodeURIComponent(yt);
+  else if (drive) frame = 'https://drive.google.com/file/d/' + drive[1] + '/preview';
+  if (frame) $('box').append(make('iframe', { src: frame, allowFullscreen: true, allow: 'fullscreen; encrypted-media; picture-in-picture' }));
+  else if (/\.(mp4|webm)$/i.test(u.pathname)) $('box').append(make('video', { src: u.href, controls: true }));
+  $('box').append(make('a', { className: 'open', href: u.href, target: '_blank', rel: 'noopener', textContent: 'فتح الرابط' }));
+}
+firebase.auth().onAuthStateChanged(user => {
+  if (!user) return location.replace('login.html');
+  db.collection('content').doc(id).get()
+    .then(d => { if (!d.exists) throw 0; show(d.data()); })
+    .catch(() => { $('title').textContent = 'تعذر فتح الحصة'; });
+});
+</script>
+</body>
+</html>
