@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://api.github.com">
 <title>لوحة المدرس</title>
 <style>
 body{font-family:sans-serif;background:#111;color:#eee;margin:0 auto;padding:16px;max-width:600px}
@@ -13,9 +12,21 @@ button{background:#2563eb;border:0}.item{background:#1c1c1c;border-radius:8px;pa
 </head>
 <body>
 <h2>لوحة المدرس</h2>
-<input id="token" type="password" dir="ltr" placeholder="GitHub token" autocomplete="off">
-<button id="load">دخول</button>
 <p id="msg"></p>
+<div id="login">
+  <button id="google">الدخول بحساب Gmail</button>
+  <form id="in">
+    <input id="email" type="email" dir="ltr" placeholder="الإيميل" required>
+    <input id="pass" type="password" dir="ltr" placeholder="كلمة السر" required>
+    <button>دخول</button>
+  </form>
+</div>
+<div id="denied" hidden>
+  <p>الحساب ده لسه مش متسجل كمدرس. انسخ القواعد والصقها في Firestore ← Rules واضغط Publish، وبعدين اضغط "جرّب تاني".</p>
+  <textarea id="rules" dir="ltr" rows="14" readonly style="width:100%"></textarea>
+  <button id="copy">نسخ القواعد</button>
+  <button id="retry">جرّب تاني</button>
+</div>
 <div id="panel" hidden>
   <h3>إضافة جديد</h3>
   <form id="add">
@@ -27,55 +38,92 @@ button{background:#2563eb;border:0}.item{background:#1c1c1c;border-radius:8px;pa
   </form>
   <h3>المنشور</h3>
   <div id="list"></div>
+  <h3>الطلاب المسجلين</h3>
+  <button id="students">عرض الطلاب</button>
+  <div id="studentList"></div>
 </div>
+<button id="out" hidden>تسجيل الخروج</button>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
+const firebaseConfig = {
+  apiKey: "AIzaSyC0oGhNmQnEYkd6GI7UdE6MHkVaM3OmLq4",
+  authDomain: "yassein-fccc7.firebaseapp.com",
+  projectId: "yassein-fccc7",
+  appId: "1:502318045628:web:17a3bd118e2840a72eb3b9"
+};
 const $ = id => document.getElementById(id);
-const URL_ = 'https://api.github.com/repos/jj2325701-debug/jj2325701-debug.github.io/contents/data.json';
-const headers = () => ({ Authorization: 'Bearer ' + $('token').value.trim(), Accept: 'application/vnd.github+json' });
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth(), db = firebase.firestore();
 
-async function read() {
-  const r = await fetch(URL_, { headers: headers(), cache: 'no-store' });
-  if (r.status === 404) return { items: [] };
-  const d = await r.json();
-  if (!r.ok) throw new Error(r.status + ' ' + d.message);
-  const bytes = Uint8Array.from(atob(d.content.replace(/\n/g, '')), c => c.charCodeAt(0));
-  return { items: JSON.parse(new TextDecoder().decode(bytes)), sha: d.sha };
-}
-async function write(items, sha) {
-  let s = '';
-  new TextEncoder().encode(JSON.stringify(items, null, 1)).forEach(b => s += String.fromCharCode(b));
-  const r = await fetch(URL_, { method: 'PUT', headers: headers(), body: JSON.stringify({ message: 'update content', content: btoa(s), sha }) });
-  if (!r.ok) throw new Error(r.status + ' ' + (await r.json()).message);
-}
-function render(items) {
-  $('list').replaceChildren();
-  items.forEach(x => {
-    const d = document.createElement('div'), p = document.createElement('p'), b = document.createElement('button');
-    d.className = 'item';
-    p.textContent = (x.type === 'exam' ? 'امتحان: ' : 'درس: ') + x.title + ' — ' + x.year;
-    b.textContent = 'حذف';
-    b.onclick = () => confirm('تحذف ' + x.title + '؟') && change(list => list.filter(y => y.id !== x.id));
-    d.append(p, b);
-    $('list').append(d);
-  });
-}
-async function run(fn, done) {
+const rules = uid => `rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function teacher() { return request.auth != null && request.auth.uid == "${uid}"; }
+    match /users/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read: if teacher();
+    }
+    match /content/{id} {
+      allow read: if true;
+      allow write: if teacher();
+    }
+    match /admin/{id} { allow read: if teacher(); }
+  }
+}`;
+
+async function run(fn, done = '') {
   $('msg').textContent = 'جاري التنفيذ...';
   try { await fn(); $('msg').textContent = done; return true; }
-  catch (e) { $('msg').textContent = 'خطأ: ' + e.message; return false; }
+  catch (e) { $('msg').textContent = 'خطأ: ' + (e.code || e.message); return false; }
 }
-const change = edit => run(async () => {
-  const { items, sha } = await read(), next = edit(items);
-  await write(next, sha);
-  render(next);
-}, 'تم. هيظهر في الموقع خلال دقيقتين تقريباً');
-$('load').onclick = () => run(async () => { render((await read()).items); $('panel').hidden = false; }, 'تم');
+function card(text, onDelete) {
+  const d = document.createElement('div'), p = document.createElement('p');
+  d.className = 'item'; p.textContent = text; d.append(p);
+  if (onDelete) { const b = document.createElement('button'); b.textContent = 'حذف'; b.onclick = onDelete; d.append(b); }
+  return d;
+}
+async function list() {
+  const s = await db.collection('content').get();
+  $('list').replaceChildren(...s.docs.reverse().map(doc => {
+    const x = doc.data();
+    return card((x.type === 'exam' ? 'امتحان: ' : 'درس: ') + x.title + ' — ' + x.year,
+      () => confirm('تحذف ' + x.title + '؟') && run(async () => { await doc.ref.delete(); await list(); }, 'تم الحذف'));
+  }));
+}
+async function check(user) {
+  $('login').hidden = !!user; $('out').hidden = !user;
+  $('panel').hidden = true; $('denied').hidden = true;
+  if (!user) return;
+  await run(async () => {
+    try { await db.collection('admin').doc('check').get(); }
+    catch (e) {
+      if (e.code !== 'permission-denied') throw e;
+      $('rules').value = rules(user.uid); $('denied').hidden = false; return;
+    }
+    $('panel').hidden = false; await list();
+  });
+}
+auth.onAuthStateChanged(check);
+$('google').onclick = () => run(() => auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()));
+$('in').onsubmit = e => { e.preventDefault(); run(() => auth.signInWithEmailAndPassword($('email').value, $('pass').value)); };
+$('out').onclick = () => auth.signOut();
+$('retry').onclick = () => check(auth.currentUser);
+$('copy').onclick = () => { $('rules').select(); document.execCommand('copy'); $('msg').textContent = 'تم النسخ'; };
 $('add').onsubmit = async e => {
   e.preventDefault();
-  const item = { id: Date.now(), type: $('type').value, year: $('year').value, title: $('title').value.trim(), url: $('url').value.trim() };
+  const item = { type: $('type').value, year: $('year').value, title: $('title').value.trim(), url: $('url').value.trim() };
   if (!item.url.startsWith('https://')) return $('msg').textContent = 'الرابط لازم يبدأ بـ https://';
-  if (await change(items => [item, ...items])) { $('title').value = ''; $('url').value = ''; }
+  if (await run(async () => { await db.collection('content').doc(String(Date.now())).set(item); await list(); }, 'تم النشر')) { $('title').value = ''; $('url').value = ''; }
 };
+$('students').onclick = () => run(async () => {
+  const s = await db.collection('users').get();
+  $('studentList').replaceChildren(card('العدد: ' + s.size), ...s.docs.map(d => {
+    const x = d.data();
+    return card([x.name, x.phone, 'ولي الأمر: ' + x.guardian, x.email].join(' — '));
+  }));
+});
 </script>
 </body>
 </html>
