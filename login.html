@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تسجيل الدخول — MR/ Yassein Zaher</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/login.css">
+</head>
+<body>
+
+<a class="home" href="index.html">الرئيسية</a>
+
+<div class="box" id="box">
+  <div class="form signup">
+    <form id="upForm">
+      <h1>Create Account</h1>
+      <div class="icons"></div>
+      <span>or use your email for registration</span>
+      <input name="name" placeholder="Name" required>
+      <input name="email" type="email" placeholder="Email" required>
+      <input name="password" type="password" placeholder="Password" minlength="6" required>
+      <button class="btn">Sign Up</button>
+    </form>
+  </div>
+  <div class="form signin">
+    <form id="inForm">
+      <h1>Sign In</h1>
+      <div class="icons"></div>
+      <span>or use your email password</span>
+      <input name="email" type="email" placeholder="Email" required>
+      <input name="password" type="password" placeholder="Password" required>
+      <a href="#" id="forgot">Forget Your Password?</a>
+      <button class="btn">Sign In</button>
+    </form>
+  </div>
+  <div class="toggle-box">
+    <div class="toggle">
+      <div class="panel left">
+        <h1>Welcome Back!</h1>
+        <p>Enter your personal details to use all of site features</p>
+        <button class="btn ghost" id="toIn">Sign In</button>
+      </div>
+      <div class="panel right">
+        <h1>Hello, Friend!</h1>
+        <p>Register with your personal details to use all of site features</p>
+        <button class="btn ghost" id="toUp">Sign Up</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="page" id="profile" dir="rtl">
+  <form id="pForm" name="students" method="POST" data-netlify="true">
+    <input type="hidden" name="form-name" value="students">
+    <input type="hidden" name="email">
+    <h1>أكمل بياناتك</h1>
+    <p>خطوة أخيرة قبل الدخول</p>
+    <input name="name" placeholder="الاسم الكامل" required autocomplete="name">
+    <input name="phone" type="tel" placeholder="رقم الهاتف" required>
+    <input name="guardian" type="tel" placeholder="رقم هاتف ولي الأمر" required>
+    <button class="btn">حفظ البيانات</button>
+  </form>
+</div>
+
+<div class="page" id="done" dir="rtl">
+  <form>
+    <h1 id="hello"></h1>
+    <p>تم حفظ بياناتك بنجاح ✅</p>
+    <a class="btn" href="index.html">الدخول للمنصة</a>
+    <button type="button" class="btn" id="out">تسجيل الخروج</button>
+  </form>
+</div>
+
+<div id="toast" role="status" dir="rtl"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="assets/login.js"></script>
+</body>
+</html>
