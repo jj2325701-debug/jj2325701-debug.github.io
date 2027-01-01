@@ -3,12 +3,12 @@
   const BASE = ['الصف الأول الثانوي', 'الصف الثاني الثانوي', 'الصف الثالث الثانوي'];
   const box = document.createElement('div');
   box.innerHTML = `<h3>الصفوف وصورها</h3>
-  <form id="gf"><input id="gname" list="glist" placeholder="اسم الصف (اختار موجود أو اكتب جديد)" required><datalist id="glist"></datalist>
+  <form id="gf"><select id="gpick"></select><input id="gname" placeholder="اسم الصف الجديد" hidden>
   <label>صورة الصف<input id="gimg" type="file" accept="image/*"></label><button>حفظ الصف</button></form><div id="gitems"></div>
-  <h3>شهور الامتحانات</h3>
+  <h3>شهور الامتحانات</h3><button type="button" id="seed" hidden>إظهار كروت الشهر الحالية علشان تعدلها</button>
   <form id="mf"><select id="mpick"></select><select id="myear"></select>
   <input id="mtitle" placeholder="اسم الشهر (مثال: الشهر الأول)" required>
-  <input id="murl" type="url" dir="ltr" placeholder="https://رابط الامتحان" required>
+  <input id="murl" type="url" dir="ltr" placeholder="https://رابط الامتحان (ممكن تضيفه بعدين)">
   <label>صورة الشهر<input id="mimg" type="file" accept="image/*"></label><button>حفظ الشهر</button></form><div id="mitems"></div>`;
   $('panel').prepend(box);
   const col = () => db.collection('content');
@@ -29,28 +29,64 @@
     docs.forEach(d => { const x = d.data(); if (x.type === 'month') months[d.id] = x; if (x.type === 'grade') grades[x.title] = { id: d.id, ...x }; });
     const names = [...new Set([...BASE, ...Object.keys(grades)])];
     const opts = () => names.map(n => new Option(n, n));
-    $('glist').replaceChildren(...opts()); $('myear').replaceChildren(...opts()); $('year').replaceChildren(...opts());
+    $('gpick').replaceChildren(...opts(), new Option('+ صف جديد', '')); $('gname').hidden = true; $('seed').hidden = !!Object.keys(months).length; $('myear').replaceChildren(...opts()); $('year').replaceChildren(...opts());
     $('mpick').replaceChildren(new Option('+ شهر جديد', ''), ...Object.entries(months).map(([id, m]) => new Option('تعديل: ' + m.title + ' — ' + m.year, id)));
     $('gitems').replaceChildren(...Object.values(grades).map(g => card(g.title, remove(g.id, g.title))));
     $('mitems').replaceChildren(...Object.entries(months).map(([id, m]) => card(m.title + ' — ' + m.year, remove(id, m.title))));
   }
+  $('gpick').onchange = () => { $('gname').hidden = !!$('gpick').value; };
+  $('seed').onclick = () => run(async () => {
+    await Promise.all(BASE.map((year, i) => col().doc('m-base' + (i + 1)).set({ type: 'month', year, title: 'الشهر الأول', url: '', image: '' })));
+    await load();
+  }, 'اختار الشهر من القايمة علشان تعدله');
   $('mpick').onchange = () => {
     const m = months[$('mpick').value];
     if (!m) return $('mf').reset();
     $('myear').value = m.year; $('mtitle').value = m.title; $('murl').value = m.url;
   };
   $('gf').onsubmit = e => { e.preventDefault(); run(async () => {
-    const title = $('gname').value.trim(), old = grades[title];
+    const title = $('gpick').value || $('gname').value.trim(), old = grades[title];
+    if (!title) throw new Error('اكتب اسم الصف');
     const image = await small($('gimg').files[0]) || old?.image || '';
     await col().doc(old?.id || 'g' + Date.now()).set({ type: 'grade', title, image });
     $('gf').reset(); await load();
   }, 'تم الحفظ'); };
   $('mf').onsubmit = e => { e.preventDefault(); run(async () => {
     const id = $('mpick').value, url = $('murl').value.trim();
-    if (!url.startsWith('https://')) throw new Error('الرابط لازم يبدأ بـ https://');
+    if (url && !url.startsWith('https://')) throw new Error('الرابط لازم يبدأ بـ https://');
     const image = await small($('mimg').files[0]) || months[id]?.image || '';
     await col().doc(id || 'm' + Date.now()).set({ type: 'month', year: $('myear').value, title: $('mtitle').value.trim(), url, image });
     $('mf').reset(); await load();
   }, 'تم الحفظ'); };
   auth.onAuthStateChanged(u => u && load().catch(() => {}));
+})();
+
+// تعديل الصفحة الرئيسية
+(() => {
+  const fields = { desc: 'وصف المنصة (فوق)', about: 'عن المنصة', skills: 'المهارات', contact: 'تواصل معنا', whatsapp: 'رقم الواتساب' };
+  const box = document.createElement('div');
+  box.innerHTML = '<h3>الصفحة الرئيسية</h3><form id="sf">' +
+    Object.entries(fields).map(([k, l]) => `<label>${l}<textarea id="s_${k}" rows="2"></textarea></label>`).join('') +
+    '<label>صورة المدرس (يفضل PNG من غير خلفية)<input id="s_photo" type="file" accept="image/*"></label><button>حفظ الصفحة الرئيسية</button></form>';
+  $('panel').prepend(box);
+  const doc = () => db.collection('content').doc('site');
+  let saved = {}, loaded = false;
+  auth.onAuthStateChanged(u => u && doc().get().then(s => {
+    saved = s.data() || {}; loaded = true;
+    for (const k in fields) $('s_' + k).value = saved[k] || '';
+  }).catch(() => {}));
+  $('sf').onsubmit = e => { e.preventDefault(); run(async () => {
+    if (!loaded) throw new Error('حدّث الصفحة الأول');
+    const data = { type: 'site', photo: saved.photo || '' };
+    for (const k in fields) data[k] = $('s_' + k).value.trim();
+    const file = $('s_photo').files[0];
+    if (file) {
+      const b = await createImageBitmap(file), s = Math.min(1, 700 / b.height), c = document.createElement('canvas');
+      c.width = b.width * s; c.height = b.height * s;
+      c.getContext('2d').drawImage(b, 0, 0, c.width, c.height);
+      data.photo = c.toDataURL('image/webp', .8);
+      if (data.photo.length > 900000) throw new Error('الصورة كبيرة، اختار صورة أصغر');
+    }
+    await doc().set(data); saved = data;
+  }, 'تم الحفظ'); };
 })();

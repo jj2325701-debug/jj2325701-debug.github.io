@@ -22,7 +22,7 @@ fetch('https://firestore.googleapis.com/v1/projects/yassein-fccc7/databases/(def
   };
   put('exams', items.filter(x => x.type === 'month' || x.type === 'exam'), x => {
     const card = el('article', '', 'card exam'), a = el('a', 'دخول الاختبار', 'btn');
-    if (x.image) { const pic = el('div', '', 'pic'); pic.append(img(x.image), el('strong', x.title)); card.append(pic); }
+    const pic = el('div', '', 'pic'); pic.append(img(x.image || 'assets/teacher.webp'), el('strong', x.title)); card.append(pic);
     a.href = page(x.year, true);
     card.append(el('h3', x.year), el('p', x.title), a);
     return card;
@@ -33,4 +33,21 @@ fetch('https://firestore.googleapis.com/v1/projects/yassein-fccc7/databases/(def
     card.append(el('h3', x.year), el('p', x.title), a);
     return card;
   });
+});
+
+// كلام وصور الصفحة الرئيسية
+fetch('https://firestore.googleapis.com/v1/projects/yassein-fccc7/databases/(default)/documents/content/site', { cache: 'no-store' })
+.then(r => r.ok ? r.json() : null).then(d => {
+  if (!d) return;
+  const v = k => d.fields[k]?.stringValue || '';
+  const text = (sel, k) => { const e = document.querySelector(sel); if (e && v(k)) { e.textContent = v(k); e.style.whiteSpace = 'pre-line'; } };
+  text('.desc', 'desc'); text('#about p', 'about'); text('#skills p', 'skills'); text('#studio p', 'contact');
+  const me = document.querySelector('img#me, #me img, #hero img');
+  if (me && v('photo')) me.src = v('photo');
+  const wa = v('whatsapp').replace(/\D/g, '');
+  if (wa) {
+    const a = document.createElement('a');
+    a.className = 'btn'; a.textContent = 'كلمنا على واتساب'; a.href = 'https://wa.me/' + wa.replace(/^0/, '20'); a.target = '_blank'; a.rel = 'noopener';
+    document.querySelector('#studio')?.append(a);
+  }
 });
