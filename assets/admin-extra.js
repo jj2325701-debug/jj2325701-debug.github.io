@@ -90,3 +90,20 @@
     await doc().set(data); saved = data;
   }, 'تم الحفظ'); };
 })();
+
+// إظهار رسالة الحفظ أسفل الشاشة
+(() => {
+  const t = document.createElement('div');
+  t.setAttribute('role', 'status');
+  t.style.cssText = 'position:fixed;bottom:24px;left:16px;right:16px;max-width:420px;margin:auto;padding:14px;border-radius:99px;background:#57309a;color:#fff;font-weight:700;text-align:center;box-shadow:0 8px 24px #0005;z-index:50;display:none';
+  document.body.append(t);
+  let timer;
+  new MutationObserver(() => {
+    const m = $('msg').textContent;
+    clearTimeout(timer);
+    t.textContent = m === 'تم الحفظ' ? 'تم الحفظ ✅' : m;
+    t.style.background = m.startsWith('خطأ') ? '#b91c1c' : '#57309a';
+    t.style.display = m ? 'block' : 'none';
+    if (m && !m.startsWith('جاري')) timer = setTimeout(() => t.style.display = 'none', 3500);
+  }).observe($('msg'), { childList: true, characterData: true, subtree: true });
+})();
