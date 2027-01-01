@@ -56,7 +56,7 @@ fetch('https://firestore.googleapis.com/v1/projects/yassein-fccc7/databases/(def
     : message('📚', 'لا توجد كورسات متاحة الآن');
   const grid = el('div', '', 'grid');
   items.forEach(x => {
-    const card = el('article', '', 'card exam'), a = el('a', type === 'exam' ? 'دخول الاختبار' : 'فتح', 'btn');
+    const card = el('article', '', 'card exam'), a = el('a', type === 'exam' ? 'ابدأ الامتحان' : 'فتح', 'btn');
     a.href = x.url; a.target = '_blank'; a.rel = 'noopener';
     card.append(el('h3', x.title), a);
     grid.append(card);
