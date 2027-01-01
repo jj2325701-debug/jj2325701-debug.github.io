@@ -107,3 +107,43 @@
     if (m && !m.startsWith('جاري')) timer = setTimeout(() => t.style.display = 'none', 3500);
   }).observe($('msg'), { childList: true, characterData: true, subtree: true });
 })();
+
+// قائمة أقسام لوحة التحكم: كل اختيار يفتح صفحته
+(() => {
+  const panel = $('panel');
+  const nodes = [...panel.children].flatMap(e => e.tagName === 'DIV' && !e.id ? [...e.children] : [e]);
+  const menu = document.createElement('div'), pages = [];
+  let page;
+  nodes.forEach(n => {
+    if (n.tagName === 'H3' && n.textContent !== 'المنشور') {
+      page = document.createElement('div'); pages.push(page);
+      const i = pages.length, open = document.createElement('button'), back = document.createElement('button');
+      open.type = back.type = 'button';
+      open.textContent = n.textContent === 'إضافة جديد' ? 'الكورسات والامتحانات' : n.textContent;
+      open.onclick = () => location.hash = 'p' + i;
+      back.textContent = 'رجوع للقائمة';
+      back.onclick = () => location.hash = '';
+      open.className = 'glow'; menu.append(open); page.append(back);
+    }
+    page.append(n);
+  });
+  panel.replaceChildren(menu, ...pages);
+  const show = () => {
+    const i = +location.hash.slice(2) || 0;
+    menu.hidden = !!i;
+    pages.forEach((p, k) => p.hidden = k + 1 !== i);
+    scrollTo(0, 0);
+  };
+  addEventListener('hashchange', show);
+  show();
+})();
+
+// نور أزرق بيلف حوالين اختيارات القائمة
+(() => {
+  const css = document.createElement('style');
+  css.textContent = `@property --a{syntax:'<angle>';inherits:false;initial-value:0deg}
+  button.glow{border:3px solid transparent;margin:10px 0;color:#fff;background:linear-gradient(#57309a,#57309a) padding-box,conic-gradient(from var(--a),#57309a 55%,#1e6bff,#7ef0ff,#57309a) border-box;box-shadow:0 0 14px #1e6bff77;animation:glow 2.5s linear infinite}
+  @keyframes glow{to{--a:360deg}}
+  @media(prefers-reduced-motion:reduce){button.glow{animation:none}}`;
+  document.head.append(css);
+})();
