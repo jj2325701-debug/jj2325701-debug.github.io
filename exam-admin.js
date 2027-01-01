@@ -101,14 +101,14 @@
     x.send(data);
   });
   const lImg = mk('input', { type: 'file', accept: 'image/*' });
-  const lesson = mk('form', {}, lYear, lTitle, mk('label', {}, 'صورة الحصة', lImg), mk('label', {}, 'ارفع فيديو من الموبايل (أقصى 100 ميجا)', lVid), mk('small', {}, 'أو حط رابط بدل الرفع:'), lUrl, mk('button', { textContent: 'نشر الحصة' }));
+  const lesson = mk('form', {}, lYear, lTitle, mk('label', {}, 'صورة الحصة', lImg), mk('label', {}, 'ارفع فيديو من الموبايل (أقصى 100 ميجا)', lVid), mk('small', {}, 'أو حط رابط (الفيديو والرابط اختياريين):'), lUrl, mk('button', { textContent: 'نشر الحصة' }));
   lesson.onsubmit = e => {
     e.preventDefault();
     run(async () => {
       let video = lUrl.value.trim();
       const file = lVid.files[0];
       if (file && file.size > 100 * 1024 * 1024) throw new Error('الفيديو أكبر من 100 ميجا');
-      if (!file && !video.startsWith('https://')) throw new Error('اختار فيديو أو حط رابط يبدأ بـ https://');
+      if (!file && video && !video.startsWith('https://')) throw new Error('الرابط لازم يبدأ بـ https://');
       let image = '';
       if (lImg.files[0]) {
         const b = await createImageBitmap(lImg.files[0]), s = Math.min(1, 600 / b.width), c = mk('canvas');
