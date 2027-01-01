@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة التحكم — MR/ Yassein Zaher</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{font-family:Cairo,sans-serif;background:radial-gradient(circle at 50% 0,#f6f6f9,#e9e9ee 70%) fixed;color:#14111c;margin:0 auto;padding:16px;max-width:600px}
+h2,h3{color:#57309a}
+input,select,textarea,button{box-sizing:border-box;width:100%;font:16px Cairo,sans-serif;padding:12px;margin:5px 0;border-radius:14px;border:2px solid #57309a44;background:#fff;color:#14111c}
+button{background:#57309a;color:#fff;border:0;border-radius:99px;font-weight:700}
+.item{background:#fff;border-radius:18px;padding:12px;margin:10px 0;box-shadow:0 6px 18px #2b115222}.item button{background:#b91c1c}
+.home{display:inline-block;color:#57309a;font-weight:700}
+</style>
+</head>
+<body>
+<a class="home" href="index.html">الرئيسية</a>
+<h2>لوحة التحكم</h2>
+<p id="msg"></p>
+<div id="login">
+  <button id="google">الدخول بحساب Gmail</button>
+  <form id="in">
+    <input id="email" type="email" dir="ltr" placeholder="الإيميل" required>
+    <input id="pass" type="password" dir="ltr" placeholder="كلمة السر" required>
+    <button>دخول</button>
+  </form>
+</div>
+<div id="denied" hidden>
+  <p>الحساب ده لسه مش متسجل كمدرس. انسخ القواعد والصقها في Firestore ← Rules واضغط Publish، وبعدين اضغط "جرّب تاني".</p>
+  <textarea id="rules" dir="ltr" rows="14" readonly style="width:100%"></textarea>
+  <button id="copy">نسخ القواعد</button>
+  <button id="retry">جرّب تاني</button>
+</div>
+<div id="panel" hidden>
+  <h3>إضافة جديد</h3>
+  <form id="add">
+    <select id="type"><option value="exam">امتحان</option><option value="lesson">كورس أو درس</option></select>
+    <select id="year"><option>الصف الأول الثانوي</option><option>الصف الثاني الثانوي</option><option>الصف الثالث الثانوي</option></select>
+    <input id="title" placeholder="العنوان (مثال: اختبار الشهر الأول)" required>
+    <input id="url" type="url" dir="ltr" placeholder="https://رابط الامتحان أو الملف" required>
+    <button>نشر على الموقع</button>
+  </form>
+  <h3>المنشور</h3>
+  <div id="list"></div>
+  <h3>الطلاب المسجلين</h3>
+  <button id="students">عرض الطلاب</button>
+  <div id="studentList"></div>
+</div>
+<button id="out" hidden>تسجيل الخروج</button>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyC0oGhNmQnEYkd6GI7UdE6MHkVaM3OmLq4",
+  authDomain: "yassein-fccc7.firebaseapp.com",
+  projectId: "yassein-fccc7",
+  appId: "1:502318045628:web:17a3bd118e2840a72eb3b9"
+};
+const $ = id => document.getElementById(id);
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth(), db = firebase.firestore();
+
+const rules = uid => `rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function teacher() { return request.auth != null && request.auth.uid == "${uid}"; }
+    match /users/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read: if teacher();
+    }
+    match /content/{id} {
+      allow read: if true;
+      allow write: if teacher();
+    }
+    match /admin/{id} { allow read: if teacher(); }
+  }
+}`;
+
+async function run(fn, done = '') {
+  $('msg').textContent = 'جاري التنفيذ...';
+  try { await fn(); $('msg').textContent = done; return true; }
+  catch (e) { $('msg').textContent = 'خطأ: ' + (e.code || e.message); return false; }
+}
+function card(text, onDelete) {
+  const d = document.createElement('div'), p = document.createElement('p');
+  d.className = 'item'; p.textContent = text; d.append(p);
+  if (onDelete) { const b = document.createElement('button'); b.textContent = 'حذف'; b.onclick = onDelete; d.append(b); }
+  return d;
+}
+async function list() {
+  const s = await db.collection('content').get();
+  $('list').replaceChildren(...s.docs.reverse().filter(d => ['exam','lesson'].includes(d.data().type)).map(doc => {
+    const x = doc.data();
+    return card((x.type === 'exam' ? 'امتحان: ' : 'درس: ') + x.title + ' — ' + x.year,
+      () => confirm('تحذف ' + x.title + '؟') && run(async () => { await doc.ref.delete(); await list(); }, 'تم الحذف'));
+  }));
+}
+async function check(user) {
+  $('login').hidden = !!user; $('out').hidden = !user;
+  $('panel').hidden = true; $('denied').hidden = true;
+  if (!user) return;
+  await run(async () => {
+    try { await db.collection('admin').doc('check').get(); }
+    catch (e) {
+      if (e.code !== 'permission-denied') throw e;
+      $('rules').value = rules(user.uid); $('denied').hidden = false; return;
+    }
+    $('panel').hidden = false; await list();
+  });
+}
+auth.onAuthStateChanged(check);
+$('google').onclick = () => run(() => auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()));
+$('in').onsubmit = e => { e.preventDefault(); run(() => auth.signInWithEmailAndPassword($('email').value, $('pass').value)); };
+$('out').onclick = () => auth.signOut();
+$('retry').onclick = () => check(auth.currentUser);
+$('copy').onclick = () => { $('rules').select(); document.execCommand('copy'); $('msg').textContent = 'تم النسخ'; };
+$('add').onsubmit = async e => {
+  e.preventDefault();
+  const item = { type: $('type').value, year: $('year').value, title: $('title').value.trim(), url: $('url').value.trim() };
+  if (!item.url.startsWith('https://')) return $('msg').textContent = 'الرابط لازم يبدأ بـ https://';
+  if (await run(async () => { await db.collection('content').doc(String(Date.now())).set(item); await list(); }, 'تم النشر')) { $('title').value = ''; $('url').value = ''; }
+};
+$('students').onclick = () => run(async () => {
+  const s = await db.collection('users').get();
+  $('studentList').replaceChildren(card('العدد: ' + s.size), ...s.docs.map(d => {
+    const x = d.data();
+    return card([x.name, x.phone, 'ولي الأمر: ' + x.guardian, x.email].join(' — '));
+  }));
+});
+</script>
+<script src="assets/admin-extra.js"></script>
+</body>
+</html>

@@ -31,12 +31,12 @@ const YEARS = ['الصف الأول الثانوي', 'الصف الثاني ال
 const params = new URLSearchParams(location.search);
 const n = ['1', '2', '3'].includes(params.get('y')) ? +params.get('y') : 1;
 const type = params.get('t') === 'exam' ? 'exam' : 'lesson';
-const year = YEARS[n - 1], $ = id => document.getElementById(id);
+const year = params.get('g') || YEARS[n - 1], $ = id => document.getElementById(id);
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
 $('head').textContent = year;
 document.title = year + ' — MR/ Yassein Zaher';
-$('tLesson').href = '?y=' + n;
-$('tExam').href = '?y=' + n + '&t=exam';
+$('tLesson').href = '?g=' + encodeURIComponent(year);
+$('tExam').href = '?g=' + encodeURIComponent(year) + '&t=exam';
 $(type === 'exam' ? 'tExam' : 'tLesson').className = 'on';
 
 function message(icon, text) {
@@ -50,7 +50,7 @@ fetch('https://firestore.googleapis.com/v1/projects/yassein-fccc7/databases/(def
 .then(data => {
   const items = (data.documents || []).reverse()
     .map(d => Object.fromEntries(Object.entries(d.fields).map(([k, v]) => [k, v.stringValue || ''])))
-    .filter(x => x.type === type && x.year === year && x.url.startsWith('https://'));
+    .filter(x => (x.type === type || (type === 'exam' && x.type === 'month')) && x.year === year && x.url.startsWith('https://'));
   if (!items.length) return type === 'exam'
     ? message('📭', 'لا يوجد اختبارات شهر الآن')
     : message('📚', 'لا توجد كورسات متاحة الآن');
