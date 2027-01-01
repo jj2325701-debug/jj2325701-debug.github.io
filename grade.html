@@ -18,7 +18,7 @@ main{padding:24px 6vw 60px;text-align:center}
 .empty span{display:block;font-size:54px;margin-bottom:8px}
 .ready{margin-bottom:20px;font-size:22px;font-weight:700;color:#1a8f4c}.dark .ready{color:#6ee7a0}
 </style>
-</head>
+<style>main{visibility:hidden}</style></head>
 <body>
 <header><a class="logo" href="index.html"><b>MR</b>YASSEIN ZAHER</a><a class="btn" href="index.html">الرئيسية</a></header>
 <main>
@@ -65,5 +65,12 @@ fetch('https://firestore.googleapis.com/v1/projects/yassein-fccc7/databases/(def
 })
 .catch(() => message('⚠️', 'تعذر التحميل، اتأكد من الإنترنت وحدّث الصفحة'));
 </script>
-</body>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script>
+firebase.initializeApp({apiKey:"AIzaSyC0oGhNmQnEYkd6GI7UdE6MHkVaM3OmLq4",authDomain:"yassein-fccc7.firebaseapp.com",projectId:"yassein-fccc7",appId:"1:502318045628:web:17a3bd118e2840a72eb3b9"});
+firebase.auth().onAuthStateChanged(u=>{
+  if(u){document.querySelector('main').style.visibility='visible';return;}
+  sessionStorage.setItem('next','grade.html'+location.search);
+  location.replace('login.html');
+});
+</script></body>
 </html>
