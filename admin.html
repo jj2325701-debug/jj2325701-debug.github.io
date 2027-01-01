@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://api.github.com">
+<title>لوحة التحكم</title>
+<style>
+body{font-family:sans-serif;background:#111;color:#eee;margin:0 auto;padding:16px;max-width:700px}
+input,textarea,button{box-sizing:border-box;width:100%;font-size:16px;padding:10px;margin:4px 0;border-radius:8px;border:1px solid #444;background:#1c1c1c;color:#eee}
+button{background:#2563eb;border:0;cursor:pointer}
+textarea{height:50vh;direction:ltr;font-family:monospace}
+.row{display:flex;gap:6px}.row button:first-child{flex:1;text-align:left;direction:ltr;background:#222}
+.row button+button{width:70px}.red{background:#b91c1c}
+</style>
+</head>
+<body>
+<h2>لوحة التحكم</h2>
+<input id="repo" dir="ltr" value="jj2325701-debug/jj2325701-debug.github.io">
+<input id="token" dir="ltr" type="password" placeholder="GitHub token" autocomplete="off">
+<button id="load">دخول / تحديث</button>
+<p id="msg"></p>
+<div id="tools" hidden>
+  <label>رفع ملف للمجلد الحالي<input id="upload" type="file"></label>
+  <label>رفع موقع كامل (ZIP)<input id="zip" type="file" accept=".zip"></label>
+  <button id="new">ملف جديد</button>
+  <div id="list"></div>
+</div>
+<div id="editor" hidden>
+  <p id="name" dir="ltr"></p>
+  <textarea id="text" spellcheck="false"></textarea>
+  <button id="save">حفظ</button>
+  <button id="close">إغلاق</button>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+let dir = '', current = null;
+
+async function api(path, method = 'GET', body) {
+  const url = 'https://api.github.com/repos/' + $('repo').value.trim() + '/contents/' +
+    path.split('/').map(encodeURIComponent).join('/');
+  const r = await fetch(url, {
+    method, cache: 'no-store',
+    headers: { Authorization: 'Bearer ' + $('token').value.trim(), Accept: 'application/vnd.github+json' },
+    body: body && JSON.stringify(body)
+  });
+  const data = await r.json();
+  if (!r.ok) throw new Error(r.status + ' ' + data.message);
+  return data;
+}
+function toB64(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(s);
+}
+async function run(fn) {
+  $('msg').textContent = 'جاري التنفيذ...';
+  try { await fn(); $('msg').textContent = 'تم'; }
+  catch (e) { $('msg').textContent = 'خطأ: ' + e.message; }
+}
+function button(text, onclick, cls) {
+  const b = document.createElement('button');
+  b.textContent = text; b.onclick = onclick; b.className = cls || '';
+  return b;
+}
+async function list() {
+  let items;
+  try { items = await api(dir); }
+  catch (e) { if (e.message.includes('repository is empty')) items = []; else throw e; }
+  $('tools').hidden = false;
+  $('list').replaceChildren();
+  if (dir) $('list').append(button('رجوع', () => { dir = dir.split('/').slice(0, -1).join('/'); run(list); }));
+  for (const f of items) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.append(button((f.type === 'dir' ? '📁 ' : '📄 ') + f.name, () => {
+      if (f.type === 'dir') { dir = f.path; run(list); } else run(() => open(f.path));
+    }));
+    if (f.type === 'file') row.append(button('حذف', () => {
+      if (confirm('تحذف ' + f.path + '؟')) run(async () => {
+        await api(f.path, 'DELETE', { message: 'delete ' + f.path, sha: f.sha });
+        await list();
+      });
+    }, 'red'));
+    $('list').append(row);
+  }
+}
+function show(path, text, sha) {
+  current = { path, sha };
+  $('name').textContent = path;
+  $('text').value = text;
+  $('editor').hidden = false; $('tools').hidden = true;
+}
+async function open(path) {
+  const f = await api(path);
+  if (f.encoding !== 'base64') throw new Error('الملف أكبر من 1 ميجا');
+  const bytes = Uint8Array.from(atob(f.content.replace(/\n/g, '')), c => c.charCodeAt(0));
+  let text;
+  try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+  catch { throw new Error('الملف ده مش نصي، استخدم الرفع لاستبداله'); }
+  show(path, text, f.sha);
+}
+const join = name => dir ? dir + '/' + name : name;
+function close() { $('editor').hidden = true; $('tools').hidden = false; }
+
+$('load').onclick = () => { dir = ''; $('editor').hidden = true; run(list); };
+$('close').onclick = close;
+$('new').onclick = () => { const n = prompt('اسم الملف (مثال: index.html)'); if (n) show(join(n), ''); };
+$('save').onclick = () => run(async () => {
+  const content = toB64(new TextEncoder().encode($('text').value));
+  await api(current.path, 'PUT', { message: 'update ' + current.path, content, sha: current.sha });
+  close(); await list();
+});
+async function unzip(file) {
+  const buf = await file.arrayBuffer(), v = new DataView(buf);
+  let end = buf.byteLength - 22;
+  while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0) throw new Error('ملف ZIP غير صالح');
+  const out = [];
+  let p = v.getUint32(end + 16, true);
+  for (let i = v.getUint16(end + 10, true); i > 0; i--) {
+    const method = v.getUint16(p + 10, true), size = v.getUint32(p + 20, true), n = v.getUint16(p + 28, true);
+    const local = v.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(new Uint8Array(buf, p + 46, n));
+    p += 46 + n + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+    if (name.endsWith('/')) continue;
+    const start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
+    let bytes = new Uint8Array(buf, start, size);
+    if (method === 8) bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    else if (method !== 0) throw new Error('نوع ضغط غير مدعوم');
+    out.push({ name, bytes });
+  }
+  // حذف المجلد الرئيسي لو كل الملفات جواه
+  const top = out[0] && out[0].name.split('/')[0] + '/';
+  if (top && out.every(f => f.name.startsWith(top))) out.forEach(f => f.name = f.name.slice(top.length));
+  return out;
+}
+async function put(path, bytes) {
+  let sha;
+  try { sha = (await api(path)).sha; }
+  catch (err) { if (!err.message.startsWith('404')) throw err; }
+  await api(path, 'PUT', { message: 'upload ' + path, content: toB64(bytes), sha });
+}
+$('zip').onchange = e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  run(async () => {
+    const files = await unzip(file);
+    if (!confirm('هيترفع ' + files.length + ' ملف ويستبدل الملفات اللي بنفس الاسم. تكمل؟')) return;
+    for (const [i, f] of files.entries()) {
+      $('msg').textContent = 'رفع ' + (i + 1) + ' من ' + files.length + ': ' + f.name;
+      await put(join(f.name), f.bytes);
+    }
+    await list();
+  });
+  e.target.value = '';
+};
+$('upload').onchange = e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  run(async () => {
+    const path = join(file.name);
+    let sha;
+    try { sha = (await api(path)).sha; }
+    catch (err) { if (!err.message.startsWith('404')) throw err; }
+    if (sha && !confirm('الملف موجود، تستبدله؟')) return;
+    const content = toB64(new Uint8Array(await file.arrayBuffer()));
+    await api(path, 'PUT', { message: 'upload ' + path, content, sha });
+    await list();
+  });
+  e.target.value = '';
+};
+</script>
+</body>
+</html>
