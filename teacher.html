@@ -35,7 +35,7 @@ button{background:#57309a;color:#fff;border:0;border-radius:99px;font-weight:700
 <div id="panel" hidden>
   <h3>إضافة جديد</h3>
   <form id="add">
-    <select id="type"><option value="exam">امتحان</option><option value="lesson">درس أو ملف</option></select>
+    <select id="type"><option value="exam">امتحان</option><option value="lesson">كورس أو درس</option></select>
     <select id="year"><option>الصف الأول الثانوي</option><option>الصف الثاني الثانوي</option><option>الصف الثالث الثانوي</option></select>
     <input id="title" placeholder="العنوان (مثال: اختبار الشهر الأول)" required>
     <input id="url" type="url" dir="ltr" placeholder="https://رابط الامتحان أو الملف" required>
@@ -91,7 +91,7 @@ function card(text, onDelete) {
 }
 async function list() {
   const s = await db.collection('content').get();
-  $('list').replaceChildren(...s.docs.reverse().map(doc => {
+  $('list').replaceChildren(...s.docs.reverse().filter(d => ['exam','lesson'].includes(d.data().type)).map(doc => {
     const x = doc.data();
     return card((x.type === 'exam' ? 'امتحان: ' : 'درس: ') + x.title + ' — ' + x.year,
       () => confirm('تحذف ' + x.title + '؟') && run(async () => { await doc.ref.delete(); await list(); }, 'تم الحذف'));
@@ -130,5 +130,6 @@ $('students').onclick = () => run(async () => {
   }));
 });
 </script>
+<script src="assets/admin-extra.js"></script>
 </body>
 </html>
