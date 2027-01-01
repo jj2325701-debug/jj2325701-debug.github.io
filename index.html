@@ -36,11 +36,14 @@ box.style.cssText='font-family:Cairo,sans-serif;max-width:140px;overflow:hidden;
 firebase.initializeApp({apiKey:"AIzaSyC0oGhNmQnEYkd6GI7UdE6MHkVaM3OmLq4",authDomain:"yassein-fccc7.firebaseapp.com",projectId:"yassein-fccc7",appId:"1:502318045628:web:17a3bd118e2840a72eb3b9"});
 const auth=firebase.auth();
 auth.onAuthStateChanged(async u=>{
-  if(!u){ if(box.isConnected) box.replaceWith(login); if(start) start.href='login.html'; return; }
+  if(!u){ document.getElementById('dash')?.remove(); if(box.isConnected) box.replaceWith(login); if(start) start.href='login.html'; return; }
   let name=u.displayName;
   try{ const d=await firebase.firestore().collection('users').doc(u.uid).get(); if(d.exists) name=d.data().name; }catch(e){}
   box.textContent='👤 '+(name||'حسابي');
   if(login.isConnected) login.replaceWith(box);
+  try{ await firebase.firestore().collection('admin').doc('check').get();
+    if(!document.getElementById('dash')){ const a=document.createElement('a'); a.id='dash'; a.className='btn'; a.href='teacher.html'; a.textContent='لوحة التحكم'; box.before(a); }
+  }catch(e){}
   if(start) start.href='#years';
 });
 })();

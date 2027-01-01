@@ -37,7 +37,7 @@ if (live) {
     user = u;
     if (!u) return show('box');
     // حساب المدرس يفتح لوحة التحكم
-    try { await db.collection('admin').doc('check').get(); return location.replace('teacher.html'); }
+    try { await db.collection('admin').doc('check').get(); return location.replace('index.html'); }
     catch (e) {}
     try {
       const snap = await db.collection('users').doc(u.uid).get();
