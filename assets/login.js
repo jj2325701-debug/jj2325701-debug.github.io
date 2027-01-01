@@ -18,7 +18,8 @@ function toast(msg){
 function show(id){
   ['box','profile','done'].forEach(x => $(x).style.display = x===id ? 'block' : 'none');
 }
-function welcome(name){ $('hello').textContent = 'أهلاً ' + name; show('done'); }
+function nextPage(){ const n = sessionStorage.getItem('next') || ''; return n.startsWith('grade.html') ? n : 'index.html'; }
+function welcome(name){ document.querySelector('#done a[href="index.html"]')?.setAttribute('href', nextPage()); $('hello').textContent = 'أهلاً ' + name; show('done'); }
 function askProfile(name){ $('pForm').name.value = name || ''; show('profile'); }
 
 const errors = {
@@ -37,11 +38,11 @@ if (live) {
     user = u;
     if (!u) return show('box');
     // حساب المدرس يفتح لوحة التحكم
-    try { await db.collection('admin').doc('check').get(); return location.replace('teacher.html'); }
+    try { await db.collection('admin').doc('check').get(); return location.replace(nextPage()); }
     catch (e) {}
     try {
       const snap = await db.collection('users').doc(u.uid).get();
-      snap.exists ? welcome(snap.data().name) : askProfile(u.displayName || $('upForm').name.value);
+      snap.exists ? location.replace(nextPage()) : askProfile(u.displayName || $('upForm').name.value);
     } catch (e) { fail(e); }
   });
 } else {

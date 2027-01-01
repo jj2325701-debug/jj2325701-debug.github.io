@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MR/ Yassein Zaher</title>
+<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=Cairo:wght@400;700&family=Montserrat:wght@900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+body{font-family:Cairo,sans-serif;background:radial-gradient(circle at 50% 0,var(--bg2),var(--bg) 70%) fixed}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px;direction:ltr}
+main{padding:24px 6vw 60px;text-align:center}
+.title{margin-bottom:8px}
+.tabs{display:flex;justify-content:center;gap:10px;margin:18px 0 30px}
+.tabs a{padding:.6em 1.4em;border-radius:99px;background:var(--bg2);font-weight:700;box-shadow:0 4px 12px #2b115226}
+.tabs a.on{background:#57309a;color:#fff}
+.empty{max-width:420px;margin:auto;padding:34px 18px;font-size:20px;font-weight:700}
+.empty span{display:block;font-size:54px;margin-bottom:8px}
+.ready{margin-bottom:20px;font-size:22px;font-weight:700;color:#1a8f4c}.dark .ready{color:#6ee7a0}
+</style>
+<style>main{visibility:hidden}</style></head>
+<body>
+<header><a class="logo" href="index.html"><b>MR</b>YASSEIN ZAHER</a><a class="btn" href="index.html">الرئيسية</a></header>
+<main>
+<h1 class="title" id="head" style="position:static;height:auto;white-space:normal;direction:rtl;font:700 clamp(32px,8vw,60px) 'Aref Ruqaa',Cairo"></h1>
+<div class="tabs"><a id="tLesson">الكورسات</a><a id="tExam">اختبار الشهر</a></div>
+<div id="out" aria-live="polite"></div>
+</main>
+<script>
+const YEARS = ['الصف الأول الثانوي', 'الصف الثاني الثانوي', 'الصف الثالث الثانوي'];
+const params = new URLSearchParams(location.search);
+const n = ['1', '2', '3'].includes(params.get('y')) ? +params.get('y') : 1;
+const type = params.get('t') === 'exam' ? 'exam' : 'lesson';
+const year = YEARS[n - 1], $ = id => document.getElementById(id);
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+$('head').textContent = year;
+document.title = year + ' — MR/ Yassein Zaher';
+$('tLesson').href = '?y=' + n;
+$('tExam').href = '?y=' + n + '&t=exam';
+$(type === 'exam' ? 'tExam' : 'tLesson').className = 'on';
+
+function message(icon, text) {
+  const box = el('div', '', 'card empty');
+  box.append(el('span', icon), el('div', text));
+  $('out').replaceChildren(box);
+}
+message('⏳', 'جاري التحميل...');
+fetch('https://firestore.googleapis.com/v1/projects/yassein-fccc7/databases/(default)/documents/content?pageSize=300', { cache: 'no-store' })
+.then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+.then(data => {
+  const items = (data.documents || []).reverse()
+    .map(d => Object.fromEntries(Object.entries(d.fields).map(([k, v]) => [k, v.stringValue || ''])))
+    .filter(x => x.type === type && x.year === year && x.url.startsWith('https://'));
+  if (!items.length) return type === 'exam'
+    ? message('📭', 'لا يوجد اختبارات شهر الآن')
+    : message('📚', 'لا توجد كورسات متاحة الآن');
+  const grid = el('div', '', 'grid');
+  items.forEach(x => {
+    const card = el('article', '', 'card exam'), a = el('a', type === 'exam' ? 'ابدأ الامتحان' : 'فتح', 'btn');
+    a.href = x.url; a.target = '_blank'; a.rel = 'noopener';
+    card.append(el('h3', x.title), a);
+    grid.append(card);
+  });
+  $('out').replaceChildren(...(type === 'exam' ? [el('p', '✅ فيه امتحان متاح', 'ready')] : []), grid);
+})
+.catch(() => message('⚠️', 'تعذر التحميل، اتأكد من الإنترنت وحدّث الصفحة'));
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script>
+firebase.initializeApp({apiKey:"AIzaSyC0oGhNmQnEYkd6GI7UdE6MHkVaM3OmLq4",authDomain:"yassein-fccc7.firebaseapp.com",projectId:"yassein-fccc7",appId:"1:502318045628:web:17a3bd118e2840a72eb3b9"});
+firebase.auth().onAuthStateChanged(u=>{
+  if(u){document.querySelector('main').style.visibility='visible';return;}
+  sessionStorage.setItem('next','grade.html'+location.search);
+  location.replace('login.html');
+});
+</script></body>
+</html>
