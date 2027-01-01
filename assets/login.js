@@ -1,9 +1,9 @@
 // ====== ضع بيانات مشروعك من Firebase هنا ======
 const firebaseConfig = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  appId: ""
+  apiKey: "AIzaSyC0oGhNmQnEYkd6GI7UdE6MHkVaM3OmLq4",
+  authDomain: "yassein-fccc7.firebaseapp.com",
+  projectId: "yassein-fccc7",
+  appId: "1:502318045628:web:17a3bd118e2840a72eb3b9"
 };
 // ==============================================
 
@@ -36,6 +36,9 @@ if (live) {
   auth.onAuthStateChanged(async u => {
     user = u;
     if (!u) return show('box');
+    // حساب المدرس يفتح لوحة التحكم
+    try { await db.collection('admin').doc('check').get(); return location.replace('teacher.html'); }
+    catch (e) {}
     try {
       const snap = await db.collection('users').doc(u.uid).get();
       snap.exists ? welcome(snap.data().name) : askProfile(u.displayName || $('upForm').name.value);
