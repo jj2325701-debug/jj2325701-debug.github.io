@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>الامتحان</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{font-family:Cairo,sans-serif;background:#f3f3f7;color:#14111c;max-width:600px;margin:auto;padding:16px}
+h2{color:#57309a}.q{background:#fff;border-radius:18px;padding:14px;margin:12px 0}
+label{display:block;padding:10px 0}
+button{width:100%;font:700 18px Cairo,sans-serif;padding:12px;border:0;border-radius:99px;background:#57309a;color:#fff}
+#time{position:sticky;top:0;background:#14111c;color:#fff;text-align:center;border-radius:99px;padding:8px}
+</style>
+</head>
+<body>
+<a href="index.html">الرئيسية</a>
+<h2 id="title">جاري التحميل...</h2>
+<p id="msg"></p>
+<p id="time" hidden></p>
+<form id="form"></form>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+firebase.initializeApp({apiKey:"AIzaSyC0oGhNmQnEYkd6GI7UdE6MHkVaM3OmLq4",authDomain:"yassein-fccc7.firebaseapp.com",projectId:"yassein-fccc7",appId:"1:502318045628:web:17a3bd118e2840a72eb3b9"});
+const db = firebase.firestore(), $ = i => document.getElementById(i);
+const id = new URLSearchParams(location.search).get('id');
+const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text || ''; if (cls) e.className = cls; return e; };
+
+async function score(answers) {
+  const key = (await db.collection('keys').doc(id).get()).data().answers;
+  $('form').replaceChildren(); $('time').hidden = true;
+  $('msg').textContent = 'درجتك: ' + key.filter((a, i) => answers[i] === a).length + ' من ' + key.length;
+}
+async function start(user) {
+  const exam = (await db.collection('content').doc(id).get()).data();
+  if (!exam) throw new Error('الامتحان مش موجود');
+  $('title').textContent = exam.title;
+  const ref = db.collection('results').doc(id + '_' + user.uid);
+  const old = await ref.get();
+  if (old.exists) return score(old.data().answers);
+  const profile = (await db.collection('users').doc(user.uid).get()).data();
+  const questions = JSON.parse(exam.questions);
+
+  const begin = el('button', 'ابدأ الامتحان (' + exam.minutes + ' دقيقة)');
+  begin.type = 'button';
+  $('form').replaceChildren(begin);
+  const saved = 'exam-' + id + '-' + user.uid;
+  const open = () => {
+    const state = JSON.parse(localStorage.getItem(saved) || 'null') || { end: Date.now() + exam.minutes * 60000, answers: questions.map(() => -1) };
+    const keep = () => localStorage.setItem(saved, JSON.stringify(state));
+    keep();
+    const blocks = questions.map((q, n) => {
+      const box = el('div', '', 'q');
+      box.append(el('b', (n + 1) + '. ' + q.text));
+      q.options.forEach((text, i) => {
+        const label = el('label'), r = el('input');
+        r.type = 'radio'; r.name = 'q' + n; r.checked = state.answers[n] === i;
+        r.onchange = () => { state.answers[n] = i; keep(); };
+        label.append(r, ' ' + text); box.append(label);
+      });
+      return box;
+    });
+    $('form').replaceChildren(...blocks, el('button', 'تسليم'));
+    let sending = false, timer;
+    async function send() {
+      if (sending) return;
+      sending = true; $('msg').textContent = 'جاري التسليم...';
+      try {
+        await ref.set({ examId: id, uid: user.uid, name: profile?.name || user.displayName || user.email, answers: state.answers, at: Date.now() });
+        clearInterval(timer);
+        await score(state.answers);
+      } catch (e) { sending = false; $('msg').textContent = 'تعذر التسليم، اتأكد من النت ودوس تسليم تاني'; }
+    }
+    $('form').onsubmit = e => { e.preventDefault(); if (confirm('تسلّم الامتحان؟')) send(); };
+    const tick = () => {
+      const left = Math.max(0, Math.round((state.end - Date.now()) / 1000));
+      $('time').textContent = 'الوقت الباقي ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+      if (!left) { clearInterval(timer); send(); }
+    };
+    $('time').hidden = false; timer = setInterval(tick, 1000); tick();
+  };
+  begin.onclick = open;
+  if (localStorage.getItem(saved)) open();
+}
+firebase.auth().onAuthStateChanged(u => {
+  if (!u) { sessionStorage.setItem('next', 'exam.html' + location.search); return location.replace('login.html'); }
+  start(u).catch(e => { $('title').textContent = 'حصلت مشكلة'; $('msg').textContent = e.message; });
+});
+</script>
+</body>
+</html>
