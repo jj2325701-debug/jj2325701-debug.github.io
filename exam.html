@@ -27,10 +27,13 @@ const db = firebase.firestore(), $ = i => document.getElementById(i);
 const id = new URLSearchParams(location.search).get('id');
 const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text || ''; if (cls) e.className = cls; return e; };
 
-async function score(answers) {
+async function score(result, questions) {
+  const answers = result.answers;
   const key = (await db.collection('keys').doc(id).get()).data().answers;
   $('form').replaceChildren(); $('time').hidden = true;
-  $('msg').textContent = 'درجتك: ' + key.filter((a, i) => answers[i] === a).length + ' من ' + key.length;
+  const max = questions.reduce((t, q) => t + (q.essay ? q.marks : 0), 0);
+  $('msg').textContent = 'درجة الاختياري: ' + key.filter((a, i) => a >= 0 && answers[i] === a).length + ' من ' + key.filter(a => a >= 0).length +
+    (max ? ' — المقالي: ' + (result.essay === undefined ? 'لسه بيتصحح' : result.essay + ' من ' + max) : '');
 }
 async function start(user) {
   const exam = (await db.collection('content').doc(id).get()).data();
@@ -38,9 +41,9 @@ async function start(user) {
   $('title').textContent = exam.title;
   const ref = db.collection('results').doc(id + '_' + user.uid);
   const old = await ref.get();
-  if (old.exists) return score(old.data().answers);
-  const profile = (await db.collection('users').doc(user.uid).get()).data();
   const questions = JSON.parse(exam.questions);
+  if (old.exists) return score(old.data(), questions);
+  const profile = (await db.collection('users').doc(user.uid).get()).data();
 
   const begin = el('button', 'ابدأ الامتحان (' + exam.minutes + ' دقيقة)');
   begin.type = 'button';
@@ -53,7 +56,13 @@ async function start(user) {
     const blocks = questions.map((q, n) => {
       const box = el('div', '', 'q');
       box.append(el('b', (n + 1) + '. ' + q.text));
-      q.options.forEach((text, i) => {
+      if (q.essay) {
+        const t = el('textarea');
+        t.rows = 5; t.style.cssText = 'width:100%;box-sizing:border-box;font:16px Cairo';
+        t.value = typeof state.answers[n] === 'string' ? state.answers[n] : '';
+        t.oninput = () => { state.answers[n] = t.value; keep(); };
+        box.append(t);
+      } else q.options.forEach((text, i) => {
         const label = el('label'), r = el('input');
         r.type = 'radio'; r.name = 'q' + n; r.checked = state.answers[n] === i;
         r.onchange = () => { state.answers[n] = i; keep(); };
@@ -67,9 +76,10 @@ async function start(user) {
       if (sending) return;
       sending = true; $('msg').textContent = 'جاري التسليم...';
       try {
-        await ref.set({ examId: id, uid: user.uid, name: profile?.name || user.displayName || user.email, answers: state.answers, at: Date.now() });
+        const result = { examId: id, uid: user.uid, name: profile?.name || user.displayName || user.email, answers: state.answers, at: Date.now() };
+        await ref.set(result);
         clearInterval(timer);
-        await score(state.answers);
+        await score(result, questions);
       } catch (e) { sending = false; $('msg').textContent = 'تعذر التسليم، اتأكد من النت ودوس تسليم تاني'; }
     }
     $('form').onsubmit = e => { e.preventDefault(); if (confirm('تسلّم الامتحان؟')) send(); };
