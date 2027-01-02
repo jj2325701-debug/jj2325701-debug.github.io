@@ -5,10 +5,33 @@ const V = 'https://www.gstatic.com/firebasejs/12.15.0/';
 
 if (SITE_KEY) {
   const mk = (tag, props = {}) => Object.assign(document.createElement(tag), props);
-  const open = mk('button', { type: 'button', textContent: '💬 اسأل المساعد' });
-  open.style.cssText = 'position:fixed;bottom:16px;left:16px;z-index:60;border:0;border-radius:99px;padding:14px 18px;background:#57309a;color:#fff;font:700 16px Cairo,sans-serif;box-shadow:0 6px 20px #0006';
+  const css = mk('style', { textContent: `
+  #robot{position:fixed;bottom:12px;left:12px;z-index:60;width:76px;height:84px;padding:0;border:0;background:none;cursor:pointer;animation:rb-float 2.4s ease-in-out infinite}
+  #robot svg{width:100%;height:100%;filter:drop-shadow(0 6px 10px #0006)}
+  #robot .eye{animation:rb-blink 3.5s infinite;transform-box:fill-box;transform-origin:center}
+  #robot .arm{animation:rb-wave 1.2s ease-in-out 4;transform-origin:78px 62px}
+  #hello{position:fixed;bottom:100px;left:12px;z-index:60;max-width:240px;padding:12px 14px;border:2px solid #57309a;border-radius:18px 18px 18px 4px;background:#fff;color:#14111c;font:700 15px/1.7 Cairo,sans-serif;box-shadow:0 8px 24px #0004;cursor:pointer;animation:rb-pop .4s ease-out}
+  #hello[hidden]{display:none}
+  @keyframes rb-float{50%{transform:translateY(-9px)}}
+  @keyframes rb-blink{92%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+  @keyframes rb-wave{50%{transform:rotate(-35deg)}}
+  @keyframes rb-pop{from{opacity:0;transform:scale(.6)}}
+  @media(prefers-reduced-motion:reduce){#robot,#robot *,#hello{animation:none!important}}` });
+  document.head.append(css);
+  const open = mk('button', { type: 'button', id: 'robot', ariaLabel: 'اسأل المساعد' });
+  open.innerHTML = `<svg viewBox="0 0 100 110">
+    <path d="M50 18V8" stroke="#57309a" stroke-width="5"/><circle cx="50" cy="8" r="6" fill="#7ef0ff"/>
+    <rect x="16" y="18" width="68" height="46" rx="18" fill="#57309a"/><rect x="25" y="27" width="50" height="28" rx="12" fill="#14111c"/>
+    <circle class="eye" cx="39" cy="39" r="6" fill="#7ef0ff"/><circle class="eye" cx="61" cy="39" r="6" fill="#7ef0ff"/>
+    <path d="M42 48q8 5 16 0" stroke="#7ef0ff" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <rect x="28" y="68" width="44" height="34" rx="14" fill="#6d42b8"/><circle cx="50" cy="84" r="7" fill="#7ef0ff"/>
+    <path d="M26 74L13 90" stroke="#57309a" stroke-width="9" stroke-linecap="round"/>
+    <path class="arm" d="M75 74L90 52" stroke="#57309a" stroke-width="9" stroke-linecap="round"/></svg>`;
+  const hello = mk('div', { id: 'hello', dir: 'rtl', hidden: true, textContent: 'لو في مشكلة بتواجهك، أنا أقدر أساعدك. محتاج حاجة؟ 👋' });
+  document.body.append(hello);
+  const greet = setTimeout(() => { hello.hidden = false; setTimeout(() => { hello.hidden = true; }, 9000); }, 1200);
   const panel = mk('div', { dir: 'rtl', hidden: true });
-  panel.style.cssText = 'position:fixed;bottom:80px;left:12px;right:12px;max-width:380px;height:65vh;z-index:60;background:#fff;color:#14111c;border-radius:18px;box-shadow:0 10px 40px #0008;overflow:hidden;font:16px/1.7 Cairo,sans-serif';
+  panel.style.cssText = 'position:fixed;bottom:104px;left:12px;right:12px;max-width:380px;height:60vh;z-index:60;background:#fff;color:#14111c;border-radius:18px;box-shadow:0 10px 40px #0008;overflow:hidden;font:16px/1.7 Cairo,sans-serif';
   const box = mk('div'); box.style.cssText = 'display:flex;flex-direction:column;height:100%';
   const log = mk('div'); log.style.cssText = 'flex:1;overflow-y:auto;padding:12px';
   const form = mk('form'); form.style.cssText = 'display:flex;gap:6px;padding:8px;border-top:1px solid #ddd';
@@ -23,7 +46,8 @@ if (SITE_KEY) {
     return m;
   };
   form.append(input, send); box.append(log, form); panel.append(box); document.body.append(panel, open);
-  open.onclick = () => { panel.hidden = !panel.hidden; };
+  open.onclick = () => { clearTimeout(greet); hello.hidden = true; panel.hidden = !panel.hidden; };
+  hello.onclick = () => open.onclick();
   say('أهلًا! أنا مساعد المنصة. اسألني في النحو والبلاغة. ممكن أغلط، فراجع مع المدرس. ومتكتبش بياناتك الشخصية.');
 
   let chat;
